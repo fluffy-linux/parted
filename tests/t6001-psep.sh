@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # ensure that parted names partitions on dm disks correctly
 
 # Copyright (C) 2011-2014, 2019-2023, 2026 Free Software Foundation, Inc.

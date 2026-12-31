@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Confirm that a value between 0 and 1 throws an error
 
 # Copyright (C) 2011-2014, 2019-2023, 2026 Free Software Foundation, Inc.

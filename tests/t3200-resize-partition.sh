@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # exercise the resize sub-command
 # based on t3000-resize-fs.sh test
 

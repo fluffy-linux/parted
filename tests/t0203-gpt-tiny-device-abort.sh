@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # parted before 3.1 could abort while reading a pathologically small device
 # with a valid primary GPT header but no room for the backup header.
 

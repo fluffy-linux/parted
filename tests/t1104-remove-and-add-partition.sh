@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # make sure that removing a higher numbered partition and adding a lower
 # one using that space at the same time works
 

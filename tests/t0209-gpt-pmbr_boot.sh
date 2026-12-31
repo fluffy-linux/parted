@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that pmbr_boot flag can be set
 
 # Copyright (C) 2012-2014, 2019-2023, 2026 Free Software Foundation, Inc.

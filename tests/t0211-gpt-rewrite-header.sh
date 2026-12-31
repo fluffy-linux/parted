@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # exercise parted's gpt-rewriting code
 # When it encounters a GPT device with backup not at the end,
 # parted (without -s) offers to correct that by moving the backup

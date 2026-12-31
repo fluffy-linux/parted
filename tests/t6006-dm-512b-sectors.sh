@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # device-mapper sector sizes are 512b, make sure partitions are the correct
 # size when using larger sector sizes and a linear dm table.
 

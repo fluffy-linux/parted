@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # ensure parted can ignore partitions that overlap or are
 # longer than the disk and remove them
 

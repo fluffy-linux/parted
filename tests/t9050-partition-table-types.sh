@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that any combination of partition table types works.
 # I.e., write a partition table of type T, and then overwrite it
 # with one of type V, for every permutation of T and V.

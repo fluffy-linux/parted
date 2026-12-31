@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # do not infloop in loop_clobber
 
 # Copyright (C) 2009-2014, 2019-2023, 2026 Free Software Foundation, Inc.

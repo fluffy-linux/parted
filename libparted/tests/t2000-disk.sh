@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # run the disk unit tests in a directory supporting O_DIRECT
 
 # Copyright (C) 2007-2014, 2019-2023, 2026 Free Software Foundation, Inc.

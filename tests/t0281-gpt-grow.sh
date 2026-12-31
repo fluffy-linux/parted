@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # grow a gpt disk, ensure that parted offers to update the gpt size
 
 # Copyright (C) 2009-2012, 2014, 2019-2023, 2026 Free Software Foundation, Inc.

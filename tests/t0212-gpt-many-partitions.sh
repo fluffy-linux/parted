@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # gpt: create many partitions
 # Before parted-3.1, this would provoke an invalid free.
 

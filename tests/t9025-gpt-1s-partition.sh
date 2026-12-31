@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Test creating 1s partitions in 1s free space
 
 # Copyright (C) 2022-2023, 2026 Free Software Foundation, Inc.

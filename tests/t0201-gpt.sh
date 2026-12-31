@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # avoid failed assertion when creating a GPT on top of an old one for a
 # larger device
 

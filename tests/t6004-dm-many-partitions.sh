@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # device-mapper: create many partitions
 # This would not create partitions > 16 when using device-mapper
 

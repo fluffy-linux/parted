@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Test updating msdos table doesn't replace MBR boot code
 
 # Copyright (C) 2026 Free Software Foundation, Inc.

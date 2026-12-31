@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # device-mapper: preserve uuid
 # The dm's partitions uuid would be removed when creating new partitions
 

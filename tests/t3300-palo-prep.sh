@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that palo and prep types work properly.
 
 # Copyright (C) 2010-2014, 2019-2023, 2026 Free Software Foundation, Inc.

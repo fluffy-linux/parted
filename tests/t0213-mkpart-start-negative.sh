@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Make sure parted mkpart ends the partition one sector before the specified
 # value if end is specified with IEC units.
 

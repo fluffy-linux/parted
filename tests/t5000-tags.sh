@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # test bios_grub flag in gpt labels
 
 # Copyright (C) 2007-2014, 2019-2023, 2026 Free Software Foundation, Inc.

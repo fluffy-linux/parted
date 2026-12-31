@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that parted allows a single sector between the beginning
 # of an extended partition and the first logical partition.
 

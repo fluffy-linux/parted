@@ -1,4 +1,4 @@
-#! /bin/sh
+#!/sw/bash/bin/sh
 
 if test "x$TEST_PARTED_BASE" = "x"; then
 	TEST_PARTED_BASE=~parted/parted-dev

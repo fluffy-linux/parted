@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that the extended partition reports the correct length
 # after adding another partition.
 

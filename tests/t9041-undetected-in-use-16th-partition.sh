@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that parted knows when N'th (N>=16) partition is mounted
 
 # Copyright (C) 2010-2014, 2019-2023, 2026 Free Software Foundation, Inc.

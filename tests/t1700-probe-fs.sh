@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Probe Ext2, Ext3 and Ext4 file systems
 
 # Copyright (C) 2008-2014, 2019-2023, 2026 Free Software Foundation, Inc.

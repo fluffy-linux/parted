@@ -1,4 +1,4 @@
-#!/usr/bin/perl -w
+#!/sw/perl/bin/perl -w
 # Change the size of a GPT image's partition array.
 
 # The vast majority of GPT partition tables have an 128-entry partition array.

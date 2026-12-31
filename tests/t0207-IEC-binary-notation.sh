@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Show how parted treats a starting or ending sector number w/IEC units.
 
 # Copyright (C) 2011-2014, 2019-2023, 2026 Free Software Foundation, Inc.

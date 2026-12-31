@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that printing a GPT partition table does not modify it.
 
 # Copyright (C) 2009-2014, 2019-2023, 2026 Free Software Foundation, Inc.

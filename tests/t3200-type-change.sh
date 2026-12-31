@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure parted doesn't change the type of a partition to match its FS.
 
 # Copyright (C) 2009-2014, 2019-2023, 2026 Free Software Foundation, Inc.

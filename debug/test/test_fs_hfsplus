@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/sw/bash/bin/bash
 # fsck_hfs seems to be broken : it doesn't even succeed in scanning a freshly
 # created by newfs_hfs partition.
 # update : retry with my newfs_hfs that round file system size down to 4 ko

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # corrupt a GPT table; ensure parted takes notice
 
 # Copyright (C) 2009-2014, 2019-2023, 2026 Free Software Foundation, Inc.

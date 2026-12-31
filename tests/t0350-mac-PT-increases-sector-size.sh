@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # With parted-3.1, a MAC partition table that specified a sector size (B)
 # larger than what the kernel told us (SS) would cause parted to read B
 # bytes into a smaller, SS-byte buffer, clobbering heap storage.

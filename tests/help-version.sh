@@ -1,4 +1,4 @@
-#! /bin/sh
+#!/sw/bash/bin/sh
 # Make sure all these programs work properly
 # when invoked with --help or --version.
 

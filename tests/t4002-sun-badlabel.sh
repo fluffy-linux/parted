@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Test exception handling on a bad SUN disklabel
 
 . "${srcdir=.}/init.sh"; path_prepend_ ../parted $srcdir

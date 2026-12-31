@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/sw/python/bin/python3
 """
     Write an overlapping partition to a msdos disk
 

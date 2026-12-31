@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that a simple command using -s succeeds with no prompt
 
 # Copyright (C) 2007, 2009-2014, 2019-2023, 2026 Free Software Foundation, Inc.

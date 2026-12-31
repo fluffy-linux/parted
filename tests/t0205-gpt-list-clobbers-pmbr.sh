@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that printing a GPT partition table does not modify the pMBR.
 # Due to a bug in parted-2.1, "parted /dev/... print" would do just that.
 # Not a problem for most, but if you have a hybrid, e.g., gptsync'd

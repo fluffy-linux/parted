@@ -1,4 +1,4 @@
-#!/usr/bin/python3
+#!/sw/python/bin/python3
 # Mangle the CHS values stored in a SUN disklabel
 # This sets CHS to 1 track, 2 sectors and updates the checksum
 # This triggers a bug in the SUN disklabel code when the CHS

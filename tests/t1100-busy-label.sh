@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # partitioning (parted -s DEV mklabel) a busy disk must fail.
 
 # Copyright (C) 2007-2014, 2019-2023, 2026 Free Software Foundation, Inc.

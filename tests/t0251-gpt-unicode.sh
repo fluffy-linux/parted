@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Test unicode partition names
 # Copyright (C) 2013-2014, 2019-2023, 2026 Free Software Foundation, Inc.
 

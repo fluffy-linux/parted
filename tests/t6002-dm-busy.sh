@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # ensure that parted can alter a partition on a dmraid disk
 # while another one is mounted
 

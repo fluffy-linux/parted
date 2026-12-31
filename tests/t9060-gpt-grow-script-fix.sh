@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # grow a gpt disk, ensure that parted offers to update the gpt size
 # do this in script mode with fix
 

@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # make sure that loop labels work correctly
 # create an actual partition
 

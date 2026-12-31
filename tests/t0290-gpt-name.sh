@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 
 # Test setting empty GPT partition name in non-interactive mode
 

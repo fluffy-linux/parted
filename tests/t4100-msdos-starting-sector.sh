@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Consistency in msdos free space starting sector.
 
 # Copyright (C) 2008-2014, 2019-2023, 2026 Free Software Foundation, Inc.

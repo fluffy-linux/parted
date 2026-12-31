@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # put backup copy gpt in the wrong place, ensure that
 # parted offers to fix
 

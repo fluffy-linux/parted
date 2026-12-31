@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure parted changes GUID back to match its FS.
 
 # Copyright (C) 2021-2023, 2026 Free Software Foundation, Inc.

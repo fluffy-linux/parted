@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # avoid segfault creating a dos PT on top of a gpt one
 
 # Copyright (C) 2009-2014, 2019-2023, 2026 Free Software Foundation, Inc.

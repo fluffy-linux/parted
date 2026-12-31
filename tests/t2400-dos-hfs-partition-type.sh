@@ -1,4 +1,4 @@
-#!/bin/sh
+#!/sw/bash/bin/sh
 # Ensure that an HFS partition in a dos table gets the right ID
 
 # Copyright (C) 2010-2014, 2019-2023, 2026 Free Software Foundation, Inc.
