@@ -46,26 +46,8 @@
 #  define _(String) (String)
 #endif /* ENABLE_NLS */
 
-#ifdef HAVE_LIBREADLINE
-
-#ifdef HAVE_TERMCAP_H
-#include <termcap.h>
-#else
-extern int tgetnum (char* key);
-#endif
-
-#include <readline/readline.h>
-#include <readline/history.h>
-
-#ifndef HAVE_RL_COMPLETION_MATCHES
-#define rl_completion_matches completion_matches
-#endif
-
-#ifndef rl_compentry_func_t
-#define rl_compentry_func_t void
-#endif
-
-#endif /* HAVE_LIBREADLINE */
+#include <dlfcn.h>
+#include "line-editor.h"
 
 #ifndef SA_SIGINFO
 #  ifndef HAVE_SIGACTION
@@ -210,6 +192,9 @@ static struct {
         sigjmp_buf        jmp_state;
 } readline_state;
 
+/* NULL when readline isn't used: in script mode, or when it isn't there.  */
+static struct line_editor const *line_editor;
+
 static struct sigaction    sig_segv;
 static struct sigaction    sig_int;
 static struct sigaction    sig_fpe;
@@ -225,10 +210,8 @@ screen_width ()
         if (opt_script_mode || pretend_input_tty)
                 return 32768;    /* no wrapping ;) */
 
-/* HACK: don't specify termcap separately - it'll annoy the users. */
-#ifdef HAVE_LIBREADLINE
-        width = tgetnum ((char *) "co");
-#endif
+        if (line_editor)
+                width = line_editor->width ();
 
         if (width <= 0)
                 width = 80;
@@ -247,10 +230,9 @@ wipe_line ()
                "                                     \r", stdout);
 }
 
-#ifdef HAVE_LIBREADLINE
 /* returns matching commands for text */
 static char*
-command_generator (char* text, int state)
+command_generator (const char* text, int state)
 {
         if (!state)
                 readline_state.cur_pos = readline_state.possibilities;
@@ -264,47 +246,6 @@ command_generator (char* text, int state)
 
         return NULL;
 }
-
-/* completion function for readline() */
-char**
-complete_function (char* text, int start, int end)
-{
-        return rl_completion_matches (text,
-                (rl_compentry_func_t*) command_generator);
-}
-
-static void
-_add_history_unique (const char* line)
-{
-        HIST_ENTRY*    last_entry = current_history ();
-        if (!strlen (line))
-                return;
-        if (!last_entry || strcmp (last_entry->line, line))
-                add_history ((char*) line);
-}
-
-/* Prints command history, to be used before aborting */
-static void
-_dump_history ()
-{
-        int             i = 0;
-        HIST_ENTRY**    all_entries = history_list ();
-
-        fputs (_("\nCommand History:\n"), stdout);
-        while (all_entries[i]) {
-                puts(all_entries[i++]->line);
-        }
-}
-
-#else
-
-/* Print nothing because Readline is absent. */
-static inline void
-_dump_history (void)
-{
-}
-
-#endif /* HAVE_LIBREADLINE */
 
 /* Resets the environment by jumping to the initial state
  * saved during ui intitialisation.
@@ -343,7 +284,8 @@ static void
 sa_sigsegv_handler (int signum, siginfo_t* info, void* ucontext)
 {
         fprintf (stderr, bug_msg, VERSION);
-        _dump_history ();
+        if (line_editor)
+                line_editor->dump_history ();
 
         if (!info)
                 abort ();
@@ -378,7 +320,8 @@ static void
 sa_sigfpe_handler (int signum, siginfo_t* info, void* ucontext)
 {
         fprintf (stderr, bug_msg, VERSION);
-        _dump_history ();
+        if (line_editor)
+                line_editor->dump_history ();
 
         if (!info)
                 abort ();
@@ -442,7 +385,8 @@ static void
 sa_sigill_handler (int signum, siginfo_t* info, void* ucontext)
 {
         fprintf (stderr, bug_msg, VERSION);
-        _dump_history ();
+        if (line_editor)
+                line_editor->dump_history ();
 
         if (!info)
                 abort();
@@ -562,24 +506,19 @@ _readline (const char* prompt, const StrList* possibilities)
                 return NULL;
 
         wipe_line ();
-#ifdef HAVE_LIBREADLINE
-        if (!opt_script_mode) {
-                line = readline (prompt);
-                if (line)
-                        _add_history_unique (line);
-        } else
-#endif
-        {
+        if (line_editor) {
+                line = line_editor->read (prompt);
+        } else {
                 fputs (prompt, stdout);
                 fflush (stdout);
                 line = (char*) malloc (256);
                 if (fgets (line, 256, stdin) && strcmp (line, "") != 0) {
-#ifndef HAVE_LIBREADLINE
-                        /* Echo the input line, to be consistent with
-                           how readline-5.2 works.  */
-                        fputs (line, stdout);
-                        fflush (stdout);
-#endif
+                        if (!opt_script_mode && !isatty (STDIN_FILENO)) {
+                                /* Echo the input line, to be consistent with
+                                   how readline-5.2 works.  */
+                                fputs (line, stdout);
+                                fflush (stdout);
+                        }
                         /* kill trailing NL */
                         if (strlen (line))
                                 line [strlen (line) - 1] = 0;
@@ -1517,16 +1456,35 @@ init_disk_type_str ()
         return 1;
 }
 
+/* List the library in an ELF note, so that what packages parted can tell
+   without running it; see
+   <https://uapi-group.org/specifications/specs/elf_dlopen_metadata/>.  */
+#define EDITOR_LIBRARY "libparted-readline.so"
+#define DLOPEN_NOTE \
+        "[{\"feature\":\"readline\",\"description\":\"Command line editing\"," \
+        "\"priority\":\"recommended\",\"soname\":[\"" EDITOR_LIBRARY "\"]}]"
+static struct
+{
+        uint32_t namesz, descsz, type;
+        char name[4];
+        char desc[(sizeof DLOPEN_NOTE + 3) / 4 * 4];
+} const dlopen_note
+        __attribute__ ((used, section (".note.dlopen"), aligned (4)))
+        = { 4, sizeof DLOPEN_NOTE, 0x407c0c0a, "FDO", DLOPEN_NOTE };
+
+/* Open the library that uses readline.  Without it, lines are read as they
+   come.  */
 int
 init_readline (void)
 {
-#ifdef HAVE_LIBREADLINE
   if (!opt_script_mode) {
-    rl_initialize ();
-    rl_attempted_completion_function = (rl_completion_func_t *) complete_function;
+    void *library = dlopen (EDITOR_LIBRARY, RTLD_NOW);
+    if (library)
+      line_editor = dlsym (library, "line_editor");
+    if (line_editor)
+      line_editor->init (command_generator);
     readline_state.in_readline = 0;
   }
-#endif
   return 0;
 }
 

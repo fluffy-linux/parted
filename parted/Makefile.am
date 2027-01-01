@@ -2,6 +2,13 @@ BUILT_SOURCES =
 
 sbin_PROGRAMS = parted
 
+# What alone needs readline, opened by ui.c.
+lib_LTLIBRARIES = libparted-readline.la
+libparted_readline_la_SOURCES = line-editor.c line-editor.h
+libparted_readline_la_LDFLAGS = -module -avoid-version -shared \
+  $(IGNORE_UNUSED_LIBRARIES_CFLAGS)
+libparted_readline_la_LIBADD = $(PARTED_LIBS)
+
 AM_CFLAGS = $(WARN_CFLAGS) $(WERROR_CFLAGS)
 partedincludedir = \
   -I$(top_srcdir)/lib -I$(top_builddir)/include -I$(top_srcdir)/include
@@ -15,6 +22,7 @@ parted_SOURCES = command.c	\
 		 ui.h		\
 		 jsonwrt.c	\
 		 jsonwrt.h	\
+		 line-editor.h	\
 		 table.c	\
 		 table.h
 
@@ -42,8 +50,7 @@ MAINTAINERCLEANFILES = $(BUILT_SOURCES)
 parted_LDADD = \
   libver.a \
   $(top_builddir)/libparted/libparted.la \
-  $(INTLLIBS) $(LIBS) \
-  $(PARTED_LIBS)
+  $(INTLLIBS) $(LIBS)
 
 parted_LDFLAGS = $(PARTEDLDFLAGS)
 

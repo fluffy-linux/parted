@@ -75,5 +75,6 @@ libparted/fs/r/hfs/reloc.c
 libparted/fs/r/hfs/reloc_plus.c
 
 # parted
+parted/line-editor.c
 parted/parted.c
 parted/ui.c

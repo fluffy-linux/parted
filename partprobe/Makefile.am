@@ -8,8 +8,7 @@ partprobe_SOURCES = partprobe.c
 
 partprobe_LDADD = \
   $(top_builddir)/libparted/libparted.la \
-  $(INTLLIBS) $(LIBS) \
-  $(PARTED_LIBS)
+  $(INTLLIBS) $(LIBS)
 
 partprobe_LDFLAGS = $(PARTEDLDFLAGS)
 

@@ -194,8 +194,7 @@ am_partprobe_OBJECTS = partprobe.$(OBJEXT)
 partprobe_OBJECTS = $(am_partprobe_OBJECTS)
 am__DEPENDENCIES_1 =
 partprobe_DEPENDENCIES = $(top_builddir)/libparted/libparted.la \
-	$(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1) \
-	$(am__DEPENDENCIES_1)
+	$(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1)
 AM_V_lt = $(am__v_lt_@AM_V@)
 am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
 am__v_lt_0 = --silent
@@ -1820,8 +1819,7 @@ AM_CFLAGS = $(WARN_CFLAGS) $(WERROR_CFLAGS)
 partprobe_SOURCES = partprobe.c
 partprobe_LDADD = \
   $(top_builddir)/libparted/libparted.la \
-  $(INTLLIBS) $(LIBS) \
-  $(PARTED_LIBS)
+  $(INTLLIBS) $(LIBS)
 
 partprobe_LDFLAGS = $(PARTEDLDFLAGS)
 AM_CPPFLAGS = $(partedincludedir) $(INTLINCS)
