@@ -223,20 +223,27 @@ am__uninstall_files_from_dir = { \
 am__installdirs = "$(DESTDIR)$(libdir)"
 LTLIBRARIES = $(lib_LTLIBRARIES)
 am__DEPENDENCIES_1 =
+libparted_dm_la_DEPENDENCIES = libparted.la $(am__DEPENDENCIES_1)
+am__dirstamp = $(am__leading_dot)dirstamp
+am_libparted_dm_la_OBJECTS = arch/linux-dm.lo
+libparted_dm_la_OBJECTS = $(am_libparted_dm_la_OBJECTS)
+AM_V_lt = $(am__v_lt_@AM_V@)
+am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
+am__v_lt_0 = --silent
+am__v_lt_1 = 
+libparted_dm_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC \
+	$(AM_LIBTOOLFLAGS) $(LIBTOOLFLAGS) --mode=link $(CCLD) \
+	$(AM_CFLAGS) $(CFLAGS) $(libparted_dm_la_LDFLAGS) $(LDFLAGS) \
+	-o $@
 libparted_la_DEPENDENCIES = fs/libfs.la labels/liblabels.la \
 	$(top_builddir)/lib/libgnulib.la $(am__DEPENDENCIES_1) \
 	$(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1) \
-	$(am__DEPENDENCIES_1) $(am__DEPENDENCIES_1)
-am__dirstamp = $(am__leading_dot)dirstamp
+	$(am__DEPENDENCIES_1)
 am__objects_1 = arch/$(OS).lo
 am_libparted_la_OBJECTS = debug.lo architecture.lo device.lo \
 	exception.lo filesys.lo libparted.lo timer.lo unit.lo disk.lo \
 	cs/geom.lo cs/constraint.lo cs/natmath.lo $(am__objects_1)
 libparted_la_OBJECTS = $(am_libparted_la_OBJECTS)
-AM_V_lt = $(am__v_lt_@AM_V@)
-am__v_lt_ = $(am__v_lt_@AM_DEFAULT_V@)
-am__v_lt_0 = --silent
-am__v_lt_1 = 
 libparted_la_LINK = $(LIBTOOL) $(AM_V_lt) --tag=CC $(AM_LIBTOOLFLAGS) \
 	$(LIBTOOLFLAGS) --mode=link $(CCLD) $(AM_CFLAGS) $(CFLAGS) \
 	$(libparted_la_LDFLAGS) $(LDFLAGS) -o $@
@@ -261,9 +268,9 @@ am__depfiles_remade = ./$(DEPDIR)/architecture.Plo \
 	./$(DEPDIR)/filesys.Plo ./$(DEPDIR)/libparted.Plo \
 	./$(DEPDIR)/timer.Plo ./$(DEPDIR)/unit.Plo \
 	arch/$(DEPDIR)/$(OS).Plo arch/$(DEPDIR)/beos.Plo \
-	arch/$(DEPDIR)/gnu.Plo arch/$(DEPDIR)/linux.Plo \
-	cs/$(DEPDIR)/constraint.Plo cs/$(DEPDIR)/geom.Plo \
-	cs/$(DEPDIR)/natmath.Plo
+	arch/$(DEPDIR)/gnu.Plo arch/$(DEPDIR)/linux-dm.Plo \
+	arch/$(DEPDIR)/linux.Plo cs/$(DEPDIR)/constraint.Plo \
+	cs/$(DEPDIR)/geom.Plo cs/$(DEPDIR)/natmath.Plo
 am__mv = mv -f
 COMPILE = $(CC) $(DEFS) $(DEFAULT_INCLUDES) $(INCLUDES) $(AM_CPPFLAGS) \
 	$(CPPFLAGS) $(AM_CFLAGS) $(CFLAGS)
@@ -283,8 +290,10 @@ AM_V_CCLD = $(am__v_CCLD_@AM_V@)
 am__v_CCLD_ = $(am__v_CCLD_@AM_DEFAULT_V@)
 am__v_CCLD_0 = @echo "  CCLD    " $@;
 am__v_CCLD_1 = 
-SOURCES = $(libparted_la_SOURCES) $(EXTRA_libparted_la_SOURCES)
-DIST_SOURCES = $(libparted_la_SOURCES) $(EXTRA_libparted_la_SOURCES)
+SOURCES = $(libparted_dm_la_SOURCES) $(libparted_la_SOURCES) \
+	$(EXTRA_libparted_la_SOURCES)
+DIST_SOURCES = $(libparted_dm_la_SOURCES) $(libparted_la_SOURCES) \
+	$(EXTRA_libparted_la_SOURCES)
 RECURSIVE_TARGETS = all-recursive check-recursive cscopelist-recursive \
 	ctags-recursive dvi-recursive html-recursive info-recursive \
 	install-data-recursive install-dvi-recursive \
@@ -1907,7 +1916,12 @@ SUBDIRS = labels fs . $(SUBDIRS_CHECK)
 partedincludedir = \
   -I$(top_srcdir)/lib -I$(top_builddir)/include -I$(top_srcdir)/include
 
-lib_LTLIBRARIES = libparted.la
+lib_LTLIBRARIES = libparted.la libparted-dm.la
+
+# What alone needs libdevmapper, opened by arch/linux.c.
+libparted_dm_la_SOURCES = arch/linux-dm.c arch/linux-dm.h arch/linux.h
+libparted_dm_la_LDFLAGS = -module -avoid-version -shared
+libparted_dm_la_LIBADD = libparted.la $(DM_LIBS)
 
 # Set the shared library version, per Libtool's guidelines.
 # For details, see the "Updating library version information" section of
@@ -1941,7 +1955,6 @@ libparted_la_LIBADD = \
   labels/liblabels.la	\
   $(top_builddir)/lib/libgnulib.la \
   $(OS_LIBS)		\
-  $(DM_LIBS)		\
   $(LIB_BLKID)		\
   $(UUID_LIBS)		\
   $(INTLLIBS)
@@ -2013,6 +2026,16 @@ clean-libLTLIBRARIES:
 	      sort -u`; \
 	echo rm -f $${locs}; \
 	$(am__rm_f) $${locs}
+arch/$(am__dirstamp):
+	@$(MKDIR_P) arch
+	@: >>arch/$(am__dirstamp)
+arch/$(DEPDIR)/$(am__dirstamp):
+	@$(MKDIR_P) arch/$(DEPDIR)
+	@: >>arch/$(DEPDIR)/$(am__dirstamp)
+arch/linux-dm.lo: arch/$(am__dirstamp) arch/$(DEPDIR)/$(am__dirstamp)
+
+libparted-dm.la: $(libparted_dm_la_OBJECTS) $(libparted_dm_la_DEPENDENCIES) $(EXTRA_libparted_dm_la_DEPENDENCIES) 
+	$(AM_V_CCLD)$(libparted_dm_la_LINK) -rpath $(libdir) $(libparted_dm_la_OBJECTS) $(libparted_dm_la_LIBADD) $(LIBS)
 cs/$(am__dirstamp):
 	@$(MKDIR_P) cs
 	@: >>cs/$(am__dirstamp)
@@ -2022,12 +2045,6 @@ cs/$(DEPDIR)/$(am__dirstamp):
 cs/geom.lo: cs/$(am__dirstamp) cs/$(DEPDIR)/$(am__dirstamp)
 cs/constraint.lo: cs/$(am__dirstamp) cs/$(DEPDIR)/$(am__dirstamp)
 cs/natmath.lo: cs/$(am__dirstamp) cs/$(DEPDIR)/$(am__dirstamp)
-arch/$(am__dirstamp):
-	@$(MKDIR_P) arch
-	@: >>arch/$(am__dirstamp)
-arch/$(DEPDIR)/$(am__dirstamp):
-	@$(MKDIR_P) arch/$(DEPDIR)
-	@: >>arch/$(DEPDIR)/$(am__dirstamp)
 arch/$(OS).lo: arch/$(am__dirstamp) arch/$(DEPDIR)/$(am__dirstamp)
 arch/linux.lo: arch/$(am__dirstamp) arch/$(DEPDIR)/$(am__dirstamp)
 arch/gnu.lo: arch/$(am__dirstamp) arch/$(DEPDIR)/$(am__dirstamp)
@@ -2058,6 +2075,7 @@ distclean-compile:
 @AMDEP_TRUE@@am__include@ @am__quote@arch/$(DEPDIR)/$(OS).Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@arch/$(DEPDIR)/beos.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@arch/$(DEPDIR)/gnu.Plo@am__quote@ # am--include-marker
+@AMDEP_TRUE@@am__include@ @am__quote@arch/$(DEPDIR)/linux-dm.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@arch/$(DEPDIR)/linux.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@cs/$(DEPDIR)/constraint.Plo@am__quote@ # am--include-marker
 @AMDEP_TRUE@@am__include@ @am__quote@cs/$(DEPDIR)/geom.Plo@am__quote@ # am--include-marker
@@ -2317,6 +2335,7 @@ distclean: distclean-recursive
 	-rm -f arch/$(DEPDIR)/$(OS).Plo
 	-rm -f arch/$(DEPDIR)/beos.Plo
 	-rm -f arch/$(DEPDIR)/gnu.Plo
+	-rm -f arch/$(DEPDIR)/linux-dm.Plo
 	-rm -f arch/$(DEPDIR)/linux.Plo
 	-rm -f cs/$(DEPDIR)/constraint.Plo
 	-rm -f cs/$(DEPDIR)/geom.Plo
@@ -2378,6 +2397,7 @@ maintainer-clean: maintainer-clean-recursive
 	-rm -f arch/$(DEPDIR)/$(OS).Plo
 	-rm -f arch/$(DEPDIR)/beos.Plo
 	-rm -f arch/$(DEPDIR)/gnu.Plo
+	-rm -f arch/$(DEPDIR)/linux-dm.Plo
 	-rm -f arch/$(DEPDIR)/linux.Plo
 	-rm -f cs/$(DEPDIR)/constraint.Plo
 	-rm -f cs/$(DEPDIR)/geom.Plo

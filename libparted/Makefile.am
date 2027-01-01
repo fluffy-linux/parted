@@ -18,7 +18,12 @@ SUBDIRS       = labels fs . $(SUBDIRS_CHECK)
 
 partedincludedir = \
   -I$(top_srcdir)/lib -I$(top_builddir)/include -I$(top_srcdir)/include
-lib_LTLIBRARIES	= libparted.la
+lib_LTLIBRARIES	= libparted.la libparted-dm.la
+
+# What alone needs libdevmapper, opened by arch/linux.c.
+libparted_dm_la_SOURCES = arch/linux-dm.c arch/linux-dm.h arch/linux.h
+libparted_dm_la_LDFLAGS = -module -avoid-version -shared
+libparted_dm_la_LIBADD = libparted.la $(DM_LIBS)
 
 # Set the shared library version, per Libtool's guidelines.
 # For details, see the "Updating library version information" section of
@@ -55,7 +60,6 @@ libparted_la_LIBADD =	\
   labels/liblabels.la	\
   $(top_builddir)/lib/libgnulib.la \
   $(OS_LIBS)		\
-  $(DM_LIBS)		\
   $(LIB_BLKID)		\
   $(UUID_LIBS)		\
   $(INTLLIBS)

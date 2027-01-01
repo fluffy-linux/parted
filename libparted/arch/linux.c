@@ -43,7 +43,8 @@
 #include <assert.h>
 #include <sys/sysmacros.h>
 #ifdef ENABLE_DEVICE_MAPPER
-#include <libdevmapper.h>
+#include <dlfcn.h>
+#include "linux-dm.h"
 #endif
 
 #include "../architecture.h"
@@ -67,7 +68,6 @@
 # define _GL_ATTRIBUTE_FORMAT(spec) /* empty */
 #endif
 
-#define STRPREFIX(a, b) (strncmp (a, b, strlen (b)) == 0)
 
 #define KERNEL_VERSION(a,b,c) (((a) << 16) + ((b) << 8) + (c))
 
@@ -291,7 +291,7 @@ struct blkdev_ioctl_param {
 /* Maximum number of partitions supported by linux. */
 #define MAX_NUM_PARTS		64
 
-static char* _device_get_part_path (PedDevice const *dev, int num);
+char* linux_device_get_part_path (PedDevice const *dev, int num);
 static int _partition_is_mounted_by_path (const char* path);
 static unsigned int _device_get_partition_range(PedDevice const* dev);
 static int _device_open (PedDevice* dev, int flags);
@@ -451,135 +451,45 @@ _is_blkext_major (int major)
 }
 
 #ifdef ENABLE_DEVICE_MAPPER
-static int
-_dm_task_run_wait (struct dm_task *task, uint32_t cookie)
+/* List the library in an ELF note, so that what packages libparted can tell
+   without running it; see
+   <https://uapi-group.org/specifications/specs/elf_dlopen_metadata/>.  */
+#define DM_LIBRARY "libparted-dm.so"
+#define DLOPEN_NOTE \
+        "[{\"feature\":\"device-mapper\"," \
+        "\"description\":\"Partitions on device mapper devices\"," \
+        "\"priority\":\"recommended\",\"soname\":[\"" DM_LIBRARY "\"]}]"
+static struct
 {
-        int rc = 0;
+        uint32_t namesz, descsz, type;
+        char name[4];
+        char desc[(sizeof DLOPEN_NOTE + 3) / 4 * 4];
+} const dlopen_note
+        __attribute__ ((used, section (".note.dlopen"), aligned (4)))
+        = { 4, sizeof DLOPEN_NOTE, 0x407c0c0a, "FDO", DLOPEN_NOTE };
 
-        rc = dm_task_run (task);
-        dm_udev_wait (cookie);
+/* linux-dm.c's functions, opened at the first device mapper device, or NULL
+   if the library isn't there (dlerror tells).  A device of type
+   PED_DEVICE_DM exists only with them.  */
+static struct linux_dm_functions const *
+_dm (void)
+{
+        static struct linux_dm_functions const *functions;
 
-        return rc;
+        if (!functions) {
+                void *library = dlopen (DM_LIBRARY, RTLD_NOW);
+                if (library)
+                        functions = dlsym (library, "linux_dm_functions");
+                if (functions)
+                        functions->init ();
+        }
+        return functions;
 }
 
-static int
-_is_dm_major (int major)
+int
+linux_is_dm_major (int major)
 {
         return _major_type_in_devices (major, "device-mapper");
-}
-
-static int
-_dm_maptype (PedDevice *dev)
-{
-        LinuxSpecific*  arch_specific = LINUX_SPECIFIC (dev);
-        struct dm_task *dmt;
-        uint64_t start, length;
-        char *target_type = NULL;
-        char *params;
-        int r = -1;
-        const char* dev_dir = getenv ("DM_DEV_DIR");
-
-        if (dev_dir && *dev_dir && !dm_set_dev_dir(dev_dir))
-                return r;
-
-        if (!(dmt = dm_task_create(DM_DEVICE_TABLE)))
-                return r;
-
-        if (!dm_task_set_major_minor(dmt, arch_specific->major,
-                                     arch_specific->minor, 0))
-                goto bad;
-
-        dm_task_no_open_count(dmt);
-
-        if (!dm_task_run(dmt))
-                goto bad;
-
-        dm_get_next_target(dmt, NULL, &start, &length, &target_type, &params);
-
-        arch_specific->dmtype = strdup(target_type ? target_type : "NO-TARGET");
-        if (arch_specific->dmtype == NULL)
-                goto bad;
-        r = 0;
-bad:
-        dm_task_destroy(dmt);
-        return r;
-}
-
-/* Return nonzero if device-mapper device, DEVPATH, is part of a dmraid
-   array.  Use the heuristic of checking for the string "DMRAID-" at the
-   start of its UUID.  */
-static int
-_is_dmraid_device (const char *devpath)
-{
-        int rc = 0;
-
-        char const *dm_name = strrchr (devpath, '/');
-        char const *dm_basename = dm_name && *(++dm_name) ? dm_name : devpath;
-        struct dm_task *task = dm_task_create (DM_DEVICE_DEPS);
-        if (!task)
-                return 0;
-
-        dm_task_set_name (task, dm_basename);
-        if (!dm_task_run (task))
-                goto err;
-
-        const char *dmraid_uuid = dm_task_get_uuid (task);
-        if (STRPREFIX (dmraid_uuid, "DMRAID-"))
-                rc = 1;
-
-err:
-        dm_task_destroy (task);
-        return rc;
-}
-
-/* We consider a dm device that is a linear mapping with a  *
- * single target that also is a dm device to be a partition */
-
-static int
-_dm_is_part (const char *path)
-{
-        int rc = 0;
-        struct dm_task *task = dm_task_create (DM_DEVICE_DEPS);
-        if (!task)
-                return 0;
-
-        dm_task_set_name(task, path);
-        if (!dm_task_run(task))
-                goto err;
-
-        struct dm_info *info = alloca (sizeof *info);
-        memset(info, '\0', sizeof *info);
-        dm_task_get_info (task, info);
-        if (!info->exists)
-                goto err;
-
-        struct dm_deps *deps = dm_task_get_deps (task);
-        if (!deps)
-                goto err;
-
-        if (deps->count != 1)
-                goto err;
-        if (!_is_dm_major (major (deps->device[0])))
-                goto err;
-        dm_task_destroy (task);
-        if (!(task = dm_task_create (DM_DEVICE_TABLE)))
-                return 0;
-        dm_task_set_name (task, path);
-        if (!dm_task_run (task))
-                goto err;
-
-        char *target_type = NULL;
-        char *params = NULL;
-        uint64_t start, length;
-
-        dm_get_next_target (task, NULL, &start, &length, &target_type, &params);
-        if (strcmp (target_type, "linear"))
-                goto err;
-        rc = 1;
-
-err:
-        dm_task_destroy(task);
-        return rc;
 }
 
 static int
@@ -607,8 +517,9 @@ _probe_dm_devices ()
                if (stat (buf, &st) != 0)
                        continue;
 
-               if (_is_dm_major(major(st.st_rdev)) && _is_dmraid_device (buf)
-                   && !_dm_is_part(buf))
+               if (linux_is_dm_major(major(st.st_rdev)) && _dm ()
+                   && _dm ()->is_dmraid_device (buf)
+                   && !_dm ()->is_part(buf))
                        _ped_device_probe (buf);
        }
        closedir (mapper_dir);
@@ -681,9 +592,18 @@ _device_probe_type (PedDevice* dev)
         } else if (dev_major == UBD_MAJOR && (dev_minor % 0x10 == 0)) {
                 dev->type = PED_DEVICE_UBD;
 #ifdef ENABLE_DEVICE_MAPPER
-        } else if (_is_dm_major(dev_major)) {
+        } else if (linux_is_dm_major(dev_major)) {
                 dev->type = PED_DEVICE_DM;
-                if (_dm_maptype(dev)) {
+                if (!_dm ()) {
+                        ped_exception_throw (
+                                PED_EXCEPTION_ERROR,
+                                PED_EXCEPTION_CANCEL,
+                                _("%s is a device mapper device, "
+                                  "for which a library is missing: %s."),
+                                dev->path, dlerror ());
+                        return 0;
+                }
+                if (_dm ()->maptype(dev)) {
                         ped_exception_throw (
                                 PED_EXCEPTION_BUG,
                                 PED_EXCEPTION_CANCEL,
@@ -1462,10 +1382,6 @@ linux_new (const char* path)
         dev->dirty = 0;
         dev->boot_dirty = 0;
 
-#ifdef ENABLE_DEVICE_MAPPER
-        dm_udev_set_sync_support(1);
-#endif
-
         if (!_device_probe_type (dev))
                 goto error_free_arch_specific;
 
@@ -1637,7 +1553,7 @@ linux_is_busy (PedDevice* dev)
         for (i = 0; i < 32; i++) {
                 int status;
 
-                part_name = _device_get_part_path (dev, i);
+                part_name = linux_device_get_part_path (dev, i);
                 if (!part_name)
                         return 1;
                 status = _partition_is_mounted_by_path (part_name);
@@ -1674,7 +1590,7 @@ _flush_cache (PedDevice* dev)
                 char*           name;
                 int             fd;
 
-                name = _device_get_part_path (dev, i);
+                name = linux_device_get_part_path (dev, i);
                 if (!name)
                         break;
                 if (!_partition_is_mounted_by_path (name)) {
@@ -2411,40 +2327,15 @@ zasprintf (const char *format, ...)
   return r < 0 ? NULL : resultp;
 }
 
-#ifdef ENABLE_DEVICE_MAPPER
-static char *
-dm_canonical_path (PedDevice const *dev)
-{
-        LinuxSpecific const *arch_specific = LINUX_SPECIFIC (dev);
-
-        /* Get map name from devicemapper */
-        struct dm_task *task = dm_task_create (DM_DEVICE_INFO);
-        if (!task)
-                goto err;
-        if (!dm_task_set_major_minor (task, arch_specific->major,
-                                      arch_specific->minor, 0))
-                goto err;
-        if (!dm_task_run(task))
-                goto err;
-        char *dev_name = zasprintf ("/dev/mapper/%s", dm_task_get_name (task));
-        if (dev_name == NULL)
-                goto err;
-        dm_task_destroy (task);
-        return dev_name;
-err:
-        return NULL;
-}
-#endif
-
-static char*
-_device_get_part_path (PedDevice const *dev, int num)
+char*
+linux_device_get_part_path (PedDevice const *dev, int num)
 {
         char *devpath;
         size_t path_len;
         char *result;
 #ifdef ENABLE_DEVICE_MAPPER
         devpath = (dev->type == PED_DEVICE_DM
-                         ? dm_canonical_path (dev) : dev->path);
+                         ? _dm ()->canonical_path (dev) : dev->path);
 #else
         devpath = dev->path;
 #endif
@@ -2480,7 +2371,7 @@ linux_partition_get_path (const PedPartition* part)
         /* loop label means use the whole disk */
         if (strcmp (part->disk->type->name, "loop") == 0)
                 return xstrdup (part->disk->dev->path);
-        return _device_get_part_path (part->disk->dev, part->num);
+        return linux_device_get_part_path (part->disk->dev, part->num);
 }
 
 static int
@@ -2533,7 +2424,7 @@ _partition_is_mounted (const PedPartition *part)
 {
 	if (!ped_partition_is_active (part))
 		return 0;
-	char *part_name = _device_get_part_path (part->disk->dev, part->num);
+	char *part_name = linux_device_get_part_path (part->disk->dev, part->num);
 	if (!part_name)
 		return 1;
 	int status = _partition_is_mounted_by_path (part_name);
@@ -2591,7 +2482,7 @@ _blkpg_add_partition (PedDisk* disk, const PedPartition *part)
         else
                 vol_name = NULL;
 
-        dev_name = _device_get_part_path (disk->dev, part->num);
+        dev_name = linux_device_get_part_path (disk->dev, part->num);
         if (!dev_name)
                 return 0;
 
@@ -2654,7 +2545,7 @@ static int _blkpg_resize_partition (PedDisk* disk, const PedPartition *part)
         PED_ASSERT(disk != NULL);
         PED_ASSERT(disk->dev->sector_size % PED_SECTOR_SIZE_DEFAULT == 0);
 
-        dev_name = _device_get_part_path (disk->dev, part->num);
+        dev_name = linux_device_get_part_path (disk->dev, part->num);
         if (!dev_name)
                 return 0;
         memset (&linux_part, 0, sizeof (linux_part));
@@ -2734,7 +2625,7 @@ _sysfs_ull_entry_from_part(PedPartition const* part, const char *entry,
                            unsigned long long *val)
 {
         char path[128];
-        char *part_name = _device_get_part_path (part->disk->dev, part->num);
+        char *part_name = linux_device_get_part_path (part->disk->dev, part->num);
         if (!part_name)
                 return false;
 
@@ -2769,7 +2660,7 @@ _kernel_get_partition_start_and_length(PedPartition const *part,
         PED_ASSERT(start);
         PED_ASSERT(length);
 
-        char *dev_name = _device_get_part_path (part->disk->dev, part->num);
+        char *dev_name = linux_device_get_part_path (part->disk->dev, part->num);
         if (!dev_name)
                 return false;
 
@@ -2834,229 +2725,6 @@ _device_get_partition_range(PedDevice const* dev)
         return range > 1 ? range : 0;
 }
 
-#ifdef ENABLE_DEVICE_MAPPER
-static int
-_dm_remove_partition(PedDisk* disk, int partno)
-{
-        int             rc = 0;
-        uint32_t        cookie = 0;
-        char            *part_name = _device_get_part_path (disk->dev, partno);
-
-        int fd = open (part_name, O_RDONLY | O_EXCL);
-        if (fd == -1) {
-                if (errno == ENOENT)
-                        errno = ENXIO; /* nothing to remove, device already doesn't exist */
-                goto err;
-        }
-        close (fd);
-        struct dm_task *task = dm_task_create(DM_DEVICE_REMOVE);
-        if (!task)
-                goto err;
-        dm_task_set_name (task, part_name);
-        dm_task_retry_remove(task);
-        if (!dm_task_set_cookie (task, &cookie, 0))
-                goto err;
-        rc = _dm_task_run_wait (task, cookie);
-        dm_task_update_nodes();
-        dm_task_destroy(task);
-err:
-        free (part_name);
-        return rc;
-}
-
-static bool
-_dm_get_partition_start_and_length(PedPartition const *part,
-                                   unsigned long long *start,
-                                   unsigned long long *length)
-{
-        struct dm_task* task = NULL;
-        int             rc = 0;
-
-        if (!(task = dm_task_create(DM_DEVICE_TABLE)))
-                return 0;
-        char *path = _device_get_part_path (part->disk->dev, part->num);
-        PED_ASSERT(path);
-        /* libdevmapper likes to complain on stderr instead of quietly
-           returning ENOENT or ENXIO, so try to stat first */
-        struct stat st;
-        if (stat(path, &st))
-                goto err;
-        dm_task_set_name(task, path);
-        if (!dm_task_run(task))
-                goto err;
-
-        int major, minor;
-        char *params;
-        char *target_type;
-        dm_get_next_target(task, NULL, (uint64_t *)start, (uint64_t *)length, &target_type, &params);
-        if (sscanf (params, "%d:%d %Lu", &major, &minor, start) != 3)
-                goto err;
-        rc = 1;
-
-        /* device-mapper uses 512b units, make sure we return length and start in terms of the device's
-         * sector size.
-         */
-        *start /= (part->disk->dev->sector_size / PED_SECTOR_SIZE_DEFAULT);
-        *length /= (part->disk->dev->sector_size / PED_SECTOR_SIZE_DEFAULT);
-err:
-        free (path);
-        dm_task_destroy(task);
-        return rc;
-}
-
-
-static int
-_dm_add_partition (PedDisk* disk, const PedPartition* part)
-{
-        LinuxSpecific*  arch_specific = LINUX_SPECIFIC (disk->dev);
-        char*           params = NULL;
-        char*           vol_name = NULL;
-        const char*     dev_name = NULL;
-        char*           vol_uuid = NULL;
-        const char*     dev_uuid = NULL;
-        uint32_t        cookie = 0;
-
-        /* Get map name from devicemapper */
-        struct dm_task *task = dm_task_create (DM_DEVICE_INFO);
-        if (!task)
-                goto err;
-
-        if (!dm_task_set_major_minor (task, arch_specific->major,
-                                      arch_specific->minor, 0))
-                goto err;
-
-        if (!dm_task_run(task))
-                goto err;
-
-        dev_name = dm_task_get_name (task);
-        size_t name_len = strlen (dev_name);
-        vol_name = zasprintf ("%s%s%d",
-                              dev_name,
-                              isdigit (dev_name[name_len - 1]) ? "p" : "",
-                              part->num);
-        if (vol_name == NULL)
-                goto err;
-
-        dev_uuid = dm_task_get_uuid (task);
-        if (dev_uuid && (strlen(dev_uuid) > 0)
-             && !(vol_uuid = zasprintf ("part%d-%s", part->num, dev_uuid)))
-            goto err;
-
-        /* Caution: dm_task_destroy frees dev_name.  */
-        dm_task_destroy (task);
-        task = NULL;
-        /* device-mapper uses 512b units, not the device's sector size */
-        if ( ! (params = zasprintf ("%d:%d %lld", arch_specific->major,
-                                    arch_specific->minor,
-                                    part->geom.start * (disk->dev->sector_size / PED_SECTOR_SIZE_DEFAULT))))
-                goto err;
-
-        task = dm_task_create (DM_DEVICE_CREATE);
-        if (!task)
-                goto err;
-
-        dm_task_set_name (task, vol_name);
-        if (vol_uuid)
-                dm_task_set_uuid (task, vol_uuid);
-        /* device-mapper uses 512b units, not the device's sector size */
-        dm_task_add_target (task, 0, part->geom.length * (disk->dev->sector_size / PED_SECTOR_SIZE_DEFAULT),
-                "linear", params);
-        if (!dm_task_set_cookie (task, &cookie, 0))
-                goto err;
-        if (_dm_task_run_wait (task, cookie)) {
-                dm_task_update_nodes ();
-                dm_task_destroy (task);
-                free (params);
-                free (vol_uuid);
-                free (vol_name);
-                return 1;
-        } else {
-                _dm_remove_partition (disk, part->num);
-        }
-err:
-        dm_task_update_nodes();
-        if (task)
-                dm_task_destroy (task);
-        free (params);
-        free (vol_uuid);
-        free (vol_name);
-        return 0;
-}
-
-static int
-_dm_resize_partition (PedDisk* disk, const PedPartition* part)
-{
-        LinuxSpecific*  arch_specific = LINUX_SPECIFIC (disk->dev);
-        char*           params = NULL;
-        char*           vol_name = NULL;
-        const char*     dev_name = NULL;
-        uint32_t        cookie = 0;
-        int             rc = 0;
-
-        /* Get map name from devicemapper */
-        struct dm_task *task = dm_task_create (DM_DEVICE_INFO);
-        if (!task)
-                goto err;
-
-        if (!dm_task_set_major_minor (task, arch_specific->major,
-                                      arch_specific->minor, 0))
-                goto err;
-
-        if (!dm_task_run(task))
-                goto err;
-
-        dev_name = dm_task_get_name (task);
-        size_t name_len = strlen (dev_name);
-        vol_name = zasprintf ("%s%s%d",
-                              dev_name,
-                              isdigit (dev_name[name_len - 1]) ? "p" : "",
-                              part->num);
-        if (vol_name == NULL)
-                goto err;
-
-        /* Caution: dm_task_destroy frees dev_name.  */
-        dm_task_destroy (task);
-        task = NULL;
-
-        /* device-mapper uses 512b units, not the device's sector size */
-        if ( ! (params = zasprintf ("%d:%d %lld", arch_specific->major,
-                                    arch_specific->minor,
-                                    part->geom.start * (disk->dev->sector_size / PED_SECTOR_SIZE_DEFAULT))))
-                goto err;
-
-        task = dm_task_create (DM_DEVICE_RELOAD);
-        if (!task)
-                goto err;
-
-        dm_task_set_name (task, vol_name);
-        /* device-mapper uses 512b units, not the device's sector size */
-        dm_task_add_target (task, 0, part->geom.length * (disk->dev->sector_size / PED_SECTOR_SIZE_DEFAULT),
-                "linear", params);
-        /* NOTE: DM_DEVICE_RELOAD doesn't generate udev events, so no cookie is needed (it will freeze).
-         *       DM_DEVICE_RESUME does, so get a cookie and synchronize with udev.
-         */
-        if (dm_task_run (task)) {
-                dm_task_destroy (task);
-                task = dm_task_create (DM_DEVICE_RESUME);
-                if (!task)
-                        goto err;
-                dm_task_set_name (task, vol_name);
-                if (!dm_task_set_cookie (task, &cookie, 0))
-                        goto err;
-                if (_dm_task_run_wait (task, cookie)) {
-                        rc = 1;
-                }
-        }
-err:
-        dm_task_update_nodes();
-        if (task)
-                dm_task_destroy (task);
-        free (params);
-        free (vol_name);
-        return rc;
-}
-
-#endif
 
 /*
  * Sync the partition table in two step process:
@@ -3089,10 +2757,10 @@ _disk_sync_part_table (PedDisk* disk)
 
 #ifdef ENABLE_DEVICE_MAPPER
         if (disk->dev->type == PED_DEVICE_DM) {
-                add_partition = _dm_add_partition;
-                remove_partition = _dm_remove_partition;
-                resize_partition = _dm_resize_partition;
-                get_partition_start_and_length = _dm_get_partition_start_and_length;
+                add_partition = _dm ()->add_partition;
+                remove_partition = _dm ()->remove_partition;
+                resize_partition = _dm ()->resize_partition;
+                get_partition_start_and_length = _dm ()->get_partition_start_and_length;
         } else
 #endif
         {
